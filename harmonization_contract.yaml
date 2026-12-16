@@ -1,176 +1,566 @@
+# ============================================================
+# Harmonisation Consumer-Defined Data Contract
+# Standard: Open Data Contract Standard (ODCS)
+# ============================================================
 
-contract:
-  name: harmonization_contract
-  version: "1.2"
-  description: >
-    Consumer-defined contract for mapping independently produced
-    trip datasets into a shared canonical schema. The contract
-    evaluates record preservation, canonical-field completeness,
-    semantic compatibility, unit consistency, and cross-field
-    plausibility.
+apiVersion: v3.2.0
+kind: DataContract
+id: harmonization-consumer-data-contract
+name: harmonized_trip_events
+version: 2.0.1
+status: draft
+domain: urban-mobility
+description:
+  purpose: Define consumer-controlled requirements for transforming independently published TLC trip
+    records into a shared canonical representation and validating the staged result before release.
+  usage: Support reliable integration and downstream trip distance and duration analysis using independently
+    published public records. Evaluate source preservation, semantic compatibility and gate decisions
+    without relying on predictive model performance.
+  limitations: No negotiated producer agreement or producer guarantee is assumed. Harmonisation preserves
+    declared meanings but does not prove truth, eliminate every anomaly, or establish equivalence
+    of distinct source processes. A source-level failure is never erased by downstream filtering
+    or harmonisation. This contract is a draft until its validators and release gates are implemented
+    and tested.
 
-canonical_schema:
-  required_fields:
-    - source
-    - pickup_location_id
-    - dropoff_location_id
-    - pickup_datetime
-    - dropoff_datetime
-    - trip_duration_minutes
-    - trip_distance_miles
+# ============================================================
+# SOURCE AND AUTHORITATIVE DOCUMENTATION
+# ============================================================
 
-  nullable_fields:
-    - request_to_pickup_minutes
-    - base_passenger_fare
-    - yellow_taxi_selected_fare_components
+authoritativeDefinitions:
+  - type: documentation
+    url: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page
+  - type: dataDictionary
+    url: https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_hvfhs.pdf
+  - type: dataDictionary
+    url: https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf
 
-  field_definitions:
-    source:
-      meaning: Identifier of the originating dataset
-      allowed_values:
-        - hvfhv
-        - yellow_taxi
+# ============================================================
+# CONSUMER OWNERSHIP
+# ============================================================
 
-    pickup_location_id:
-      meaning: Pickup TLC taxi-zone identifier
+team:
+  name: Consumer
+  description: Responsible for canonical definitions, source bindings, validation and release decisions,
+    investigating exceptions, maintaining contract versions, and documenting evidence. The consumer
+    assigns a responsible steward before activation.
 
-    dropoff_location_id:
-      meaning: Drop-off TLC taxi-zone identifier
+# ============================================================
+# CANONICAL SCHEMA AND QUALITY RULES
+# ============================================================
 
-    pickup_datetime:
-      meaning: Pickup timestamp
+schema:
+  - name: harmonized_trip_events
+    logicalType: object
+    description: Staged canonical trip records, evaluated one source-file version at a time.
+    dataGranularityDescription: One canonical row per admitted source row, with its original identity
+      preserved.
+    properties:
+      - name: source
+        logicalType: string
+        physicalType: VARCHAR
+        required: true
+        description: Identifier of the originating TLC dataset; not a producer or service quality
+          label.
+        enum:
+          - value: hvfhv
+          - value: yellow_taxi
+      - name: source_record_id
+        logicalType: string
+        physicalType: VARCHAR
+        required: true
+        description: Consumer-generated identity of an original Parquet row, stable for the exact
+          source file version; not a TLC-issued trip identifier.
+        primaryKey: true
+        unique: true
+        criticalDataElement: true
+      - name: pickup_location_id
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        description: Original TLC taxi-zone identifier at pickup; retain documented special codes
+          264 and 265.
+        transformLogic: Copy PULocationID unchanged.
+      - name: dropoff_location_id
+        logicalType: integer
+        physicalType: INTEGER
+        required: true
+        description: Original TLC taxi-zone identifier at drop-off; retain documented special codes
+          264 and 265.
+        transformLogic: Copy DOLocationID unchanged.
+      - name: pickup_datetime
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        required: true
+        description: Recorded trip start timestamp under the source definition (passenger pickup
+          or meter engagement).
+        transformLogic: 'HVFHV: pickup_datetime; Yellow Taxi: tpep_pickup_datetime. Preserve source
+          timestamp values.'
+      - name: dropoff_datetime
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        required: true
+        description: Recorded trip end timestamp under the source definition (passenger drop-off
+          or meter disengagement).
+        transformLogic: 'HVFHV: dropoff_datetime; Yellow Taxi: tpep_dropoff_datetime. Preserve source
+          timestamp values.'
+      - name: trip_duration_minutes
+        logicalType: number
+        physicalType: DOUBLE
+        required: true
+        description: Elapsed time between the recorded trip start and end, not reported HVFHV duration
+          in seconds.
+        criticalDataElement: true
+        transformLogic: epoch(dropoff_datetime - pickup_datetime) / 60.0 using canonical timestamps;
+          no rounding.
+        customProperties:
+          - property: measurementUnit
+            value: minutes
+      - name: trip_distance_miles
+        logicalType: number
+        physicalType: DOUBLE
+        required: true
+        description: Reported trip distance in miles; the two selected source dictionaries specify
+          miles.
+        criticalDataElement: true
+        transformLogic: 'HVFHV: trip_miles; Yellow Taxi: trip_distance. Identity mapping, no rescaling.'
+        customProperties:
+          - property: measurementUnit
+            value: miles
+      - name: request_to_pickup_minutes
+        logicalType: number
+        physicalType: DOUBLE
+        required: false
+        description: Elapsed request-to-pickup time for HVFHV; null for Yellow Taxi. Retain signed
+          values for review; do not silently repair source ordering anomalies.
+        transformLogic: 'HVFHV: epoch(pickup_datetime - request_datetime) / 60.0 when both timestamps
+          are present; Yellow Taxi: typed NULL.'
+        customProperties:
+          - property: measurementUnit
+            value: minutes
+      - name: base_passenger_fare
+        logicalType: number
+        physicalType: DOUBLE
+        required: false
+        description: HVFHV reported base passenger fare; not equivalent to Yellow Taxi fares. Null
+          for Yellow Taxi.
+        transformLogic: 'HVFHV: copy base_passenger_fare unchanged; Yellow Taxi: typed NULL.'
+        customProperties:
+          - property: measurementUnit
+            value: USD
+      - name: yellow_taxi_selected_fare_components
+        logicalType: number
+        physicalType: DOUBLE
+        required: false
+        description: Sum of six specified Yellow Taxi fare components. Not total passenger charge
+          and not comparable to HVFHV base fare. Null when any required component is missing or for
+          HVFHV.
+        transformLogic: 'Yellow Taxi: fare_amount + extra + mta_tax + tolls_amount + improvement_surcharge
+          + congestion_surcharge in that order, with SQL NULL propagation; HVFHV: typed NULL. No
+          coalescing missing components to zero.'
+        customProperties:
+          - property: measurementUnit
+            value: USD
+    quality:
+      - id: harmonization_non_empty
+        name: Non-empty harmonised partition
+        type: library
+        dimension: completeness
+        severity: error
+        unit: rows
+        metric: rowCount
+        mustBeGreaterThan: 0
+        description: At least one admitted record must reach staging for an evaluated source partition.
+        businessImpact: An unexpectedly empty partition must not be released.
+      - id: harmonization_required_fields
+        name: Required canonical field completeness
+        type: sql
+        dimension: completeness
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE NOT COALESCE(
+            source IS NOT NULL AND
+            source_record_id IS NOT NULL AND
+            pickup_location_id IS NOT NULL AND
+            dropoff_location_id IS NOT NULL AND
+            pickup_datetime IS NOT NULL AND
+            dropoff_datetime IS NOT NULL AND
+            trip_duration_minutes IS NOT NULL AND
+            trip_distance_miles IS NOT NULL, FALSE
+          ))
+          FROM {object}
+        mustBe: 0
+        description: All required canonical fields are populated in every staged record; source-specific
+          nullable fields are excluded. Zero violating rows is equivalent to 100% completeness for
+          a non-empty partition.
+        businessImpact: Missing core trip attributes prevent reliable integration.
+      - id: harmonization_source_identity
+        name: Single valid source identity
+        type: sql
+        dimension: conformity
+        severity: error
+        unit: violations
+        query: |
+          SELECT CASE WHEN COUNT(DISTINCT source) = 1
+            AND COUNT(*) FILTER (WHERE source IS NULL OR source NOT IN ('hvfhv', 'yellow_taxi')) = 0
+            THEN 0 ELSE 1 END
+          FROM {object}
+        mustBe: 0
+        description: The staged partition must contain exactly one recognised source label. Reconciliation
+          separately verifies that the label matches the admitted source.
+        businessImpact: Mixed or mislabelled sources compromise provenance and conceal source-specific
+          failures.
+      - id: harmonization_record_uniqueness
+        name: Unique original record identity
+        type: sql
+        dimension: uniqueness
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*) - COUNT(DISTINCT source_record_id) FROM {object}
+        mustBe: 0
+        description: No original row identity may be duplicated within an output partition.
+        businessImpact: Duplicates can inflate counts or conceal record losses.
+      - id: harmonization_record_preservation
+        name: Source record preservation
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: rows
+        query: |
+          WITH counts AS (
+            SELECT source, source_record_id, SUM(delta) AS net_count
+            FROM (
+              SELECT source, source_record_id, 1 AS delta FROM expected_harmonized_trip_events
+              UNION ALL
+              SELECT source, source_record_id, -1 AS delta FROM {object}
+            ) AS identities
+            GROUP BY source, source_record_id
+          )
+          SELECT COALESCE(SUM(ABS(net_count)), 0) FROM counts
+        mustBe: 0
+        description: The multiset of source labels and row identifiers must exactly match the independently
+          established admitted input population; count equality alone is insufficient. Zero missing
+          plus unexpected entries is required.
+        businessImpact: Unintended loss, addition, relabelling or duplication can bias analyses.
+      - id: harmonization_distance_fidelity
+        name: Distance mapping fidelity
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*)
+          FROM expected_harmonized_trip_events e
+          FULL OUTER JOIN {object} s ON e.source_record_id = s.source_record_id
+          WHERE e.source_record_id IS NULL OR s.source_record_id IS NULL
+            OR e.source IS DISTINCT FROM s.source
+            OR e.trip_distance_miles IS DISTINCT FROM s.trip_distance_miles
+        mustBe: 0
+        description: Each staged distance must equal the expected distance in miles from the original
+          admitted row. Both bindings use identity conversion for this case study. Null-safe key-based
+          comparison; record uniqueness and multiplicity are checked separately.
+        businessImpact: Incorrect rescaling preserves schema but distorts distances and derived speeds.
+      - id: harmonization_mapping_fidelity
+        name: Other canonical mapping fidelity
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*)
+          FROM expected_harmonized_trip_events e
+          FULL OUTER JOIN {object} s ON e.source_record_id = s.source_record_id
+          WHERE e.source_record_id IS NULL OR s.source_record_id IS NULL
+            OR e.source IS DISTINCT FROM s.source
+            OR e.pickup_location_id IS DISTINCT FROM s.pickup_location_id
+            OR e.dropoff_location_id IS DISTINCT FROM s.dropoff_location_id
+            OR e.pickup_datetime IS DISTINCT FROM s.pickup_datetime
+            OR e.dropoff_datetime IS DISTINCT FROM s.dropoff_datetime
+            OR e.request_to_pickup_minutes IS DISTINCT FROM s.request_to_pickup_minutes
+            OR e.base_passenger_fare IS DISTINCT FROM s.base_passenger_fare
+            OR e.yellow_taxi_selected_fare_components IS DISTINCT FROM s.yellow_taxi_selected_fare_components
+        mustBe: 0
+        description: Check mapped timestamps, zone identifiers and source-specific measures against
+          independently derived expected values (including expected nulls). Null-safe key-based
+          comparison; record uniqueness and multiplicity are checked separately.
+        businessImpact: Wrong mappings or silent imputation can change measurement meaning.
+      - id: harmonization_duration_fidelity
+        name: Elapsed duration derivation consistency
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE NOT COALESCE(
+            isfinite(trip_duration_minutes) AND
+            trip_duration_minutes = epoch(dropoff_datetime - pickup_datetime) / 60.0, FALSE
+          ))
+          FROM {object}
+        mustBe: 0
+        description: Each stored duration in minutes must equal the unrounded elapsed seconds divided
+          by 60. Uses the same declared deterministic DOUBLE expression, not a new domain tolerance.
+          Timestamp mapping is verified separately.
+        businessImpact: Wrong duration units or derivations distort estimates and cross-field plausibility.
+      - id: harmonization_measurement_validity
+        name: Positive finite canonical distance and duration
+        type: sql
+        dimension: conformity
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE NOT COALESCE(
+            isfinite(trip_distance_miles) AND trip_distance_miles > 0 AND
+            isfinite(trip_duration_minutes) AND trip_duration_minutes > 0, FALSE
+          ))
+          FROM {object}
+        mustBe: 0
+        description: Admitted records must retain positive finite distance and duration through the
+          transformation. No violating row is permitted.
+        businessImpact: Zero, negative or non-finite measures invalidate derived trip speed.
+      - id: harmonization_source_specific_nulls
+        name: Source-specific missingness conventions
+        type: sql
+        dimension: conformity
+        severity: error
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE NOT COALESCE(
+            (source = 'hvfhv' AND yellow_taxi_selected_fare_components IS NULL)
+            OR (source = 'yellow_taxi' AND request_to_pickup_minutes IS NULL AND base_passenger_fare IS NULL), FALSE
+          ))
+          FROM {object}
+        mustBe: 0
+        description: HVFHV does not supply the selected Yellow Taxi fare measure; Yellow Taxi does
+          not supply request-to-pickup time or HVFHV base fare. Fields must be null for sources without
+          the measure; available fields are checked against the reference.
+        businessImpact: Fabricated or conflated values create false comparability.
+      - id: harmonization_speed_plausibility
+        name: Average-speed plausibility
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: percent
+        query: |
+          SELECT COALESCE(100.0 * COUNT(*) FILTER (WHERE
+              isfinite(trip_distance_miles) AND trip_distance_miles > 0
+              AND isfinite(trip_duration_minutes) AND trip_duration_minutes > 0
+              AND isfinite(trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0))
+              AND trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0) BETWEEN 0 AND 45
+            ) / NULLIF(COUNT(*), 0), 0.0)
+          FROM {object}
+        mustBeGreaterOrEqualTo: 98
+        description: At least 98% of all staged rows in each source partition must have a finite
+          positive distance and duration and derived average speed within 0–45 mph. Nulls, non-finite
+          values and invalid durations do not pass and stay in the denominator. The 45 mph criterion
+          is not a legal speed limit or universal physical validity bound.
+        businessImpact: Systematic measurement unit errors distort distance-duration relationships
+          and cross-source analysis.
+        customProperties:
+          - property: thresholdRationale
+            value: Retain prior study parameters; 98% is informed by the teaching example, and 45
+              mph is a consumer-defined experimental average-speed criterion. January 2024 profiling
+              is calibration evidence, not independent validation; evaluate sensitivity and injected
+              faults without changing the rule after observing results.
+      - id: harmonization_speed_review
+        name: Speed observations above the plausibility criterion
+        type: sql
+        dimension: consistency
+        severity: warning
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0) > 45) FROM {object}
+        mustBe: 0
+        description: Count records with derived speed above 45 mph for human review, including cases
+          within a passing partition. A suspicious record is not automatically a confirmed source
+          defect.
+        businessImpact: Review helps assess anomalies that an aggregate SLO may tolerate.
+        customProperties:
+          - property: diagnosticOnly
+            value: true
+          - property: reviewRowsPredicate
+            value: trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0) > 45
+      - id: harmonization_long_duration_review
+        name: Long duration observations
+        type: sql
+        dimension: conformity
+        severity: warning
+        unit: rows
+        query: |
+          SELECT COUNT(*) FILTER (WHERE trip_duration_minutes >= 300) FROM {object}
+        mustBe: 0
+        description: Count trips lasting at least 300 minutes. This is the original study review
+          boundary, not an enforced maximum or an automatic exclusion.
+        businessImpact: Unusual durations warrant context-specific review.
+        customProperties:
+          - property: diagnosticOnly
+            value: true
+          - property: reviewRowsPredicate
+            value: trip_duration_minutes >= 300
 
-    dropoff_datetime:
-      meaning: Drop-off timestamp
+# ============================================================
+# CONSUMER-SPECIFIC REQUIREMENTS AND ENFORCEMENT
+# ============================================================
 
-    trip_duration_minutes:
-      meaning: Elapsed time between pickup and drop-off
-      unit: minutes
-      derivation: Drop-off timestamp minus pickup timestamp
-
-    trip_distance_miles:
-      meaning: Trip distance
-      unit: miles
-
-    request_to_pickup_minutes:
-      meaning: Elapsed time between request and pickup
-      unit: minutes
-      availability:
-        hvfhv: Derived from request_datetime and pickup_datetime
-        yellow_taxi: Not available; expected to be null
-
-    base_passenger_fare:
-      meaning: HVFHV base passenger fare
-      availability:
-        hvfhv: Mapped from base_passenger_fare
-        yellow_taxi: Not available; expected to be null
-
-    yellow_taxi_selected_fare_components:
-      meaning: Sum of six selected Yellow Taxi fare components
-      availability:
-        hvfhv: Not available; expected to be null
-        yellow_taxi: Derived from the six components specified in the binding
-
-checks:
-  - name: mapping_completeness
-    type: structural
-    description: >
-      Every source record must be represented in the harmonized output,
-      with source identity retained.
-    metric: >
-      Harmonized row count divided by source row count,
-      evaluated separately for each source.
-    threshold: "== 100%"
-    additional_requirement: >
-      Validate source-specific row counts and source identity.
-      Row counts alone do not prove record-level preservation.
-
-  - name: canonical_schema_completeness
-    type: structural
-    description: >
-      All required canonical fields must exist and be populated
-      where the source provides the required information.
-    required_fields:
-      - source
-      - pickup_location_id
-      - dropoff_location_id
-      - pickup_datetime
-      - dropoff_datetime
-      - trip_duration_minutes
-      - trip_distance_miles
-    metric: >
-      Proportion of records with non-null values in each required field,
-      reported separately by source.
-    threshold: "Report observed completeness for every required field"
-    nullable_field_policy: >
-      Null values in request_to_pickup_minutes and the source-specific
-      fare fields are expected where those fields are not available
-      from the originating source.
-
-  - name: semantic_compatibility
-    type: semantic
-    description: >
-      Canonical fields must retain their intended meaning across sources.
-    requirements:
-      - >
-        Trip duration represents elapsed pickup-to-drop-off time
-        in minutes for both sources.
-      - >
-        Trip distance represents miles for both sources.
-      - >
-        Location identifiers retain their TLC taxi-zone meaning.
-      - >
-        Fare measures remain source-specific and are not treated
-        as equivalent solely because they concern fares.
-      - >
-        Source-specific fields must be null where the binding specifies
-        that the source does not provide the measure.
-    threshold: "All defined mapping and semantic requirements satisfied"
-
-  - name: unit_consistency
-    type: semantic
-    description: >
-      Canonical measurement fields must use the units specified
-      in their definitions and bindings.
-    requirements:
-      trip_distance_miles: miles
-      trip_duration_minutes: minutes
-      request_to_pickup_minutes: minutes
-    threshold: "All defined unit requirements satisfied"
-    rationale: >
-      A numeric value can be structurally valid but expressed in the
-      wrong unit. Unit consistency is required for valid cross-source
-      comparisons and predictive modelling.
-
-  - name: speed_plausibility
-    type: semantic
-    description: >
-      Trip distance and duration must produce a plausible average
-      speed under the operational criterion defined for this study.
-    metric: >
-      0 <= trip_distance_miles /
-      (trip_duration_minutes / 60) <= 45 mph
-    speed_limit_mph: 45
-    minimum_plausible_pct: 98
-    threshold: ">= 98% of all source rows, evaluated separately by source"
-    invalid_row_policy: >
-      Missing or non-finite distance or duration, non-positive duration,
-      negative distance, and speeds outside the defined range count
-      as not plausible. All source rows remain in the denominator.
-    rationale: >
-      This check evaluates the relationship between canonical distance
-      and duration fields. It is intended to detect semantic anomalies,
-      including the controlled Yellow Taxi distance-unit drift experiment.
-    evaluation: >
-      Report results separately for HVFHV and Yellow Taxi.
-
-ownership:
-  producer_obligations: >
-    No formal producer-consumer agreement is assumed for the public data.
-  consumer_obligations: >
-    Define canonical meanings, document source bindings, validate
-    transformations, and investigate contract violations.
-  enforcement_policy: >
-    Source-level contract results remain unchanged. Any downstream
-    eligibility or filtering policy must be documented separately.
-    Filtering does not retroactively make a source contract pass.
+customProperties:
+  - property: validationImplementationRevision
+    value: >-
+      Version 2.0.1 replaces set-difference implementations with grouped identity multiplicities
+      and null-safe record-key joins after a contradictory distance discrepancy count in a
+      full-partition run. The independently executed key-based diagnostic found zero mismatches.
+      No quality threshold or source-to-canonical mapping was changed; the cause of the earlier
+      contradictory result has not been conclusively established.
+  - property: contractType
+    value: consumerDefined
+  - property: producerAgreement
+    value: false
+    description: No negotiated producer-consumer agreement is assumed.
+  - property: publisher
+    value: NYC Taxi and Limousine Commission
+  - property: sourceFormat
+    value: parquet
+  - property: validationEngine
+    value: duckdb
+  - property: evaluationPopulation
+    value: full_admitted_source_partition
+    description: Evaluate every staged row per original source-file version. Raw source validation
+      always uses the complete original partition before exclusions.
+  - property: sourceContracts
+    value:
+      hvfhv: hvfhv_data_contract.yaml
+      yellow_taxi: yellow_taxi_data_contract.yaml
+  - property: sourceBindings
+    value:
+      hvfhv: hvfhv_binding.yaml
+      yellow_taxi: yellow_taxi_binding.yaml
+  - property: schemaPolicy
+    value:
+      requireDeclaredColumns: true
+      allowAdditionalColumns: false
+      incompatibleTypes: block_partition
+      requiredNullViolation: block_partition
+    description: Check actual schema and required nullability before release; do not silently cast
+      incompatible fields in the validator.
+  - property: recordIdentity
+    value:
+      field: source_record_id
+      format: source:source_file_sha256:original_row_number
+      rowNumberBase: 0
+      assignBeforeFiltering: true
+    description: Use a stable original physical row ordinal and the hash of the exact raw file bytes,
+      not a row number assigned after filtering or a hash of non-unique trip attributes. Record source
+      path, hash, contract version, and binding version in validation evidence.
+  - property: referenceView
+    value:
+      name: expected_harmonized_trip_events
+      scope: same_admitted_source_partition
+      construction: independent_projection_from_admitted_original_records
+      schema: same_declared_canonical_fields
+    description: A temporary DuckDB view, not another persisted dataset or contract. Build it independently
+      of staged output and transformation code from the frozen admitted raw rows, original IDs and
+      canonical mapping definitions. Compare original source row counts and actual admitted/excluded
+      IDs before constructing the reference. A missing or invalid reference blocks release. Never
+      derive reference values from the staged records being tested.
+  - property: reconciliationPolicy
+    value:
+      rawRecords: eligibleRecords + excludedRecords
+      eligibleRecords: disjoint from excludedRecords; both sets account for every original row ID
+      stagedRecords: exactly the admitted source record identities, including source labels
+      validateBy: source_file_version
+    description: The source preparation validator must establish the raw-to-eligible/excluded identity
+      accounting. Harmonisation SQL establishes admitted-to-staged identity accounting; neither substitutes
+      for the other.
+  - property: unitPolicy
+    value:
+      undeclaredOrIncompatibleUnit: block_partition
+      mappingMismatch: quarantine_partition
+      distributionShift: alert_steward
+    description: Verify declared units against publisher documentation and binding metadata before
+      transformation; enforce mapping fidelity in staging. Speed and distribution checks provide
+      additional evidence, not proof of actual source units.
+  - property: diagnosticMetrics
+    value:
+      - name: Median trip distance
+        unit: miles
+        query: |
+          SELECT MEDIAN(trip_distance_miles) FROM {object}
+        description: Report the observed statistic separately for each source. Medians support cross-source
+          comparison and comparison with an unchanged reference run; no universal equality or drift-band
+          threshold is imposed.
+      - name: Median trip duration
+        unit: minutes
+        query: |
+          SELECT MEDIAN(trip_duration_minutes) FROM {object}
+        description: Report the observed statistic separately for each source. Medians support cross-source
+          comparison and comparison with an unchanged reference run; no universal equality or drift-band
+          threshold is imposed.
+      - name: Median average speed
+        unit: mph
+        query: |
+          SELECT MEDIAN(trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0)) FROM {object}
+        description: Report the observed statistic separately for each source. Medians support cross-source
+          comparison and comparison with an unchanged reference run; no universal equality or drift-band
+          threshold is imposed.
+      - name: Maximum derived average speed
+        unit: mph
+        query: |
+          SELECT MAX(trip_distance_miles / NULLIF(trip_duration_minutes / 60.0, 0)) FROM {object}
+        description: Report the observed statistic separately for each source. Medians support cross-source
+          comparison and comparison with an unchanged reference run; no universal equality or drift-band
+          threshold is imposed.
+    description: Report-only statistics evaluated on the same source partition. These are consumer
+      extensions, not threshold-based ODCS quality rules. Log unavailable or invalid statistics with
+      reason; never claim a successful comparison when unavailable.
+  - property: diagnosticPolicy
+    value:
+      compareMediansBySource: true
+      compareWithFrozenReferenceWhenAvailable: true
+      crossSourceMedianRatios: report_only
+      missingSourceComparison: not_applicable
+      suspiciousRows: record_for_review
+    description: Compute ratios only if both source partitions have observed medians and the denominator
+      is finite and positive. Reference statistics are captured from the unaltered experimental preparation
+      before fault injection; they are not proof of error-free data. Do not fit the reference to
+      the faulted run.
+  - property: enforcementPolicy
+    value:
+      structuralFailure: block_partition
+      errorSeverityFailure: quarantine_partition
+      warningSeverityFailure: alert_steward
+      diagnosticFailure: alert_steward
+      excludeDiagnosticsFromConformance: true
+      validationError: block_partition
+      unimplementedRule: block_partition
+      upstreamBlockingFailure: quarantine_partition
+      preserveRawData: true
+      preserveSourceVerdict: true
+      quarantineIneligibleRecords: true
+      requireRevalidationBeforeRelease: true
+      recordValidationResults: true
+      automaticHistoricalSubstitution: false
+      releaseOnlyAfterValidation: true
+    description: Stage the transformed data, check schema, reconciliation, unit metadata and mandatory
+      quality rules, then publish only that validated partition. Block on missing evidence or execution
+      errors. Review diagnostics are recorded separately; an unaffected source can be released only
+      if its own upstream and harmonisation gates pass. No automatic historical substitution; a prior
+      released version is not the current partition.
+  - property: experimentalPolicy
+    value:
+      allowIsolatedPreparationOfSourceFailedRecords: true
+      operationalReleaseAllowed: false
+      preserveOriginalSourceVerdict: true
+      freezeBaselineBeforeFaultInjection: true
+      leaveControlSourceUnchanged: true
+    description: Research-only runs may use individually eligible records from a source-failed partition
+      for evaluating harmonisation and fault injection. Outputs and reports remain isolated from
+      curated operational data.
+  - property: thresholdMethodology
+    value: Zero mismatches are required for deterministic structural, lineage, nullability and mapping
+      requirements. The prior 45 mph and 98 percent plausibility criterion is retained as a consumer-defined
+      experiment, not an ODCS requirement or established universal rule. Long-duration and speed
+      reviews are diagnostics. No mandatory PSI or cross-source distribution threshold is assumed.
+  - property: changeManagement
+    value: Version and review changes to canonical fields, mappings, units, thresholds, eligibility
+      or gate decisions. Retain prior source verdicts and evidence; revalidate before release.
+  - property: ownershipAssignment
+    value: The consumer must designate a responsible steward before activating this draft contract.

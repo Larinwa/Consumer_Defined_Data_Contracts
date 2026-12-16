@@ -1,67 +1,126 @@
+# ============================================================
+# HVFHV source-to-canonical mapping specification
+# Consumer-defined mapping format (not an ODCS contract).
+# The source and target contracts govern schema and quality.
+# SQL expressions operate on admitted original source rows,
+# with source_record_id assigned before eligibility filtering.
+# ============================================================
 
 binding:
   name: hvfhv_to_canonical
-  version: "1.0"
+  version: 2.0.1
   source: hvfhv_trip_events
+  source_label: hvfhv
+  source_contract: hvfhv_data_contract.yaml
+  source_contract_version: 2.1.0
   target: harmonized_trip_events
-
+  target_contract: harmonization_contract.yaml
+  target_contract_version: 2.0.1
+  sql_dialect: duckdb
+generated_inputs:
+  source_record_id:
+    physical_type: VARCHAR
+    format: source:source_file_sha256:original_row_number
+    row_number_base: 0
+    assign_before_filtering: true
+    description: Supplied by the source preparation step, not a publisher field. Preserve this exact identifier
+      through transformation. The file hash identifies the original Parquet bytes and the row ordinal is the
+      physical row position in that file.
 mappings:
-  - source_field: PULocationID
-    canonical_field: pickup_location_id
-    meaning: Pickup TLC taxi-zone identifier
-    transformation: Direct mapping
 
-  - source_field: DOLocationID
-    canonical_field: dropoff_location_id
-    meaning: Drop-off TLC taxi-zone identifier
-    transformation: Direct mapping
+  - canonical_field: source
+    source_fields: []
+    target_type: VARCHAR
+    transformation:
+      type: sql
+      expression: '''hvfhv'''
 
-  - source_field: pickup_datetime
-    canonical_field: pickup_datetime
-    meaning: Pickup timestamp
-    transformation: Parse as datetime
+  - canonical_field: source_record_id
+    source_fields:
+      - source_record_id
+    target_type: VARCHAR
+    transformation:
+      type: sql
+      expression: source_record_id
 
-  - source_field: dropoff_datetime
-    canonical_field: dropoff_datetime
-    meaning: Drop-off timestamp
-    transformation: Parse as datetime
+  - canonical_field: pickup_location_id
+    source_fields:
+      - PULocationID
+    target_type: INTEGER
+    transformation:
+      type: sql
+      expression: '"PULocationID"'
 
-  - source_fields:
+  - canonical_field: dropoff_location_id
+    source_fields:
+      - DOLocationID
+    target_type: INTEGER
+    transformation:
+      type: sql
+      expression: '"DOLocationID"'
+
+  - canonical_field: pickup_datetime
+    source_fields:
+      - pickup_datetime
+    target_type: TIMESTAMP
+    transformation:
+      type: sql
+      expression: pickup_datetime
+
+  - canonical_field: dropoff_datetime
+    source_fields:
+      - dropoff_datetime
+    target_type: TIMESTAMP
+    transformation:
+      type: sql
+      expression: dropoff_datetime
+
+  - canonical_field: trip_duration_minutes
+    source_fields:
       - pickup_datetime
       - dropoff_datetime
-    canonical_field: trip_duration_minutes
-    meaning: Elapsed trip duration
-    unit: minutes
-    transformation: >
-      Calculate dropoff_datetime minus pickup_datetime
-      and convert the elapsed time to minutes.
+    target_type: DOUBLE
+    target_unit: minutes
+    transformation:
+      type: sql
+      expression: epoch(dropoff_datetime - pickup_datetime) / 60.0
 
-  - source_field: trip_miles
-    canonical_field: trip_distance_miles
-    meaning: Trip distance
-    unit: miles
-    transformation: Direct mapping; no unit conversion
+  - canonical_field: trip_distance_miles
+    source_fields:
+      - trip_miles
+    source_units:
+      trip_miles: miles
+    target_type: DOUBLE
+    target_unit: miles
+    transformation:
+      type: sql
+      expression: trip_miles
 
-  - source_field: base_passenger_fare
-    canonical_field: total_fare
-    meaning: HVFHV base passenger fare
-    transformation: Direct mapping
-    semantic_note: >
-      Represents base_passenger_fare from the HVFHV source.
-      It is not assumed to be equivalent to the Yellow Taxi
-      fare measure derived from selected fare components.
-
-  - source_fields:
+  - canonical_field: request_to_pickup_minutes
+    source_fields:
       - request_datetime
       - pickup_datetime
-    canonical_field: request_to_pickup_minutes
-    meaning: Elapsed time from request to pickup
-    unit: minutes
-    transformation: >
-      Calculate pickup_datetime minus request_datetime
-      and convert the elapsed time to minutes.
+    target_type: DOUBLE
+    target_unit: minutes
+    transformation:
+      type: sql
+      expression: epoch(pickup_datetime - request_datetime) / 60.0
 
-  - source_field: null
-    canonical_field: source
-    meaning: Source dataset identifier
-    transformation: Constant value "hvfhv"
+  - canonical_field: base_passenger_fare
+    source_fields:
+      - base_passenger_fare
+    source_units:
+      base_passenger_fare: USD
+    target_type: DOUBLE
+    target_unit: USD
+    transformation:
+      type: sql
+      expression: base_passenger_fare
+
+  - canonical_field: yellow_taxi_selected_fare_components
+    source_fields: []
+    target_type: DOUBLE
+    target_unit: USD
+    transformation:
+      type: sql
+      expression: CAST(NULL AS DOUBLE)

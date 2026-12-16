@@ -1,75 +1,134 @@
+# ============================================================
+# Yellow Taxi source-to-canonical mapping specification
+# Consumer-defined mapping format (not an ODCS contract).
+# The source and target contracts govern schema and quality.
+# SQL expressions operate on admitted original source rows,
+# with source_record_id assigned before eligibility filtering.
+# ============================================================
 
 binding:
   name: yellow_taxi_to_canonical
-  version: "1.0"
-  source: yellow_trip_events
+  version: 2.0.1
+  source: yellow_taxi_trip_events
+  source_label: yellow_taxi
+  source_contract: yellow_taxi_data_contract.yaml
+  source_contract_version: 2.1.0
   target: harmonized_trip_events
-
+  target_contract: harmonization_contract.yaml
+  target_contract_version: 2.0.1
+  sql_dialect: duckdb
+generated_inputs:
+  source_record_id:
+    physical_type: VARCHAR
+    format: source:source_file_sha256:original_row_number
+    row_number_base: 0
+    assign_before_filtering: true
+    description: Supplied by the source preparation step, not a publisher field. Preserve this exact identifier
+      through transformation. The file hash identifies the original Parquet bytes and the row ordinal is the
+      physical row position in that file.
 mappings:
-  - source_field: PULocationID
-    canonical_field: pickup_location_id
-    meaning: Pickup TLC taxi-zone identifier
-    transformation: Direct mapping
 
-  - source_field: DOLocationID
-    canonical_field: dropoff_location_id
-    meaning: Drop-off TLC taxi-zone identifier
-    transformation: Direct mapping
+  - canonical_field: source
+    source_fields: []
+    target_type: VARCHAR
+    transformation:
+      type: sql
+      expression: '''yellow_taxi'''
 
-  - source_field: tpep_pickup_datetime
-    canonical_field: pickup_datetime
-    meaning: Meter-engaged timestamp
-    transformation: Parse as datetime
+  - canonical_field: source_record_id
+    source_fields:
+      - source_record_id
+    target_type: VARCHAR
+    transformation:
+      type: sql
+      expression: source_record_id
 
-  - source_field: tpep_dropoff_datetime
-    canonical_field: dropoff_datetime
-    meaning: Meter-disengaged timestamp
-    transformation: Parse as datetime
+  - canonical_field: pickup_location_id
+    source_fields:
+      - PULocationID
+    target_type: INTEGER
+    transformation:
+      type: sql
+      expression: '"PULocationID"'
 
-  - source_fields:
+  - canonical_field: dropoff_location_id
+    source_fields:
+      - DOLocationID
+    target_type: INTEGER
+    transformation:
+      type: sql
+      expression: '"DOLocationID"'
+
+  - canonical_field: pickup_datetime
+    source_fields:
+      - tpep_pickup_datetime
+    target_type: TIMESTAMP
+    transformation:
+      type: sql
+      expression: tpep_pickup_datetime
+
+  - canonical_field: dropoff_datetime
+    source_fields:
+      - tpep_dropoff_datetime
+    target_type: TIMESTAMP
+    transformation:
+      type: sql
+      expression: tpep_dropoff_datetime
+
+  - canonical_field: trip_duration_minutes
+    source_fields:
       - tpep_pickup_datetime
       - tpep_dropoff_datetime
-    canonical_field: trip_duration_minutes
-    meaning: Elapsed trip duration
-    unit: minutes
-    transformation: >
-      Calculate tpep_dropoff_datetime minus tpep_pickup_datetime
-      and convert the elapsed time to minutes.
+    target_type: DOUBLE
+    target_unit: minutes
+    transformation:
+      type: sql
+      expression: epoch(tpep_dropoff_datetime - tpep_pickup_datetime) / 60.0
 
-  - source_field: trip_distance
-    canonical_field: trip_distance_miles
-    meaning: Trip distance
-    unit: miles
-    transformation: Direct mapping; no unit conversion
+  - canonical_field: trip_distance_miles
+    source_fields:
+      - trip_distance
+    source_units:
+      trip_distance: miles
+    target_type: DOUBLE
+    target_unit: miles
+    transformation:
+      type: sql
+      expression: trip_distance
 
-  - source_fields:
+  - canonical_field: request_to_pickup_minutes
+    source_fields: []
+    target_type: DOUBLE
+    target_unit: minutes
+    transformation:
+      type: sql
+      expression: CAST(NULL AS DOUBLE)
+
+  - canonical_field: base_passenger_fare
+    source_fields: []
+    target_type: DOUBLE
+    target_unit: USD
+    transformation:
+      type: sql
+      expression: CAST(NULL AS DOUBLE)
+
+  - canonical_field: yellow_taxi_selected_fare_components
+    source_fields:
       - fare_amount
       - extra
       - mta_tax
       - tolls_amount
       - improvement_surcharge
       - congestion_surcharge
-    canonical_field: total_fare
-    meaning: Sum of selected Yellow Taxi fare components
-    transformation: >
-      Calculate the row-wise sum of fare_amount, extra, mta_tax,
-      tolls_amount, improvement_surcharge, and congestion_surcharge.
-    excluded_fields:
-      - tip_amount
-      - total_amount
-    semantic_note: >
-      This is a derived sum of selected fare components. It is not
-      equivalent by definition to HVFHV base_passenger_fare.
-      The canonical field name does not imply semantic equivalence
-      between the two source-specific fare measures.
-
-  - source_field: null
-    canonical_field: request_to_pickup_minutes
-    meaning: Request-to-pickup duration
-    transformation: Set to null because the required request timestamp
-      is not mapped from this source.
-
-  - source_field: null
-    canonical_field: source
-    meaning: Source dataset identifier
-    transformation: Constant value "yellow_taxi"
+    source_units:
+      fare_amount: USD
+      extra: USD
+      mta_tax: USD
+      tolls_amount: USD
+      improvement_surcharge: USD
+      congestion_surcharge: USD
+    target_type: DOUBLE
+    target_unit: USD
+    transformation:
+      type: sql
+      expression: fare_amount + extra + mta_tax + tolls_amount + improvement_surcharge + congestion_surcharge

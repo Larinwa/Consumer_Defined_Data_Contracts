@@ -5,15 +5,26 @@ __pycache__/
 # Virtual environment
 .venv/
 
-# Large raw source data
-fhvhv_tripdata_2024-01.parquet
+# Raw and generated Parquet files
+*.parquet
 
-# Generated local database
-ridehail_real.db
+# Generated experimental outputs
+gate_runs/
+staging/
+verification/
+validation_reports/
 
-# Environment/secrets
+# Generated local databases
+*.db
+*.duckdb
+*.sqlite
+*.sqlite3
+
+# Environment and secrets
 .env
+.env.*
+!.env.example
 
-# OS files
+# Operating system files
 Thumbs.db
 .DS_Store

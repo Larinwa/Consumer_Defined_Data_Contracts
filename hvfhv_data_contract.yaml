@@ -1,224 +1,644 @@
 
-fundamentals:
-  name: hvfhv_trip_events
-  domain: ride-hailing / high-volume for-hire vehicle trips
+# ============================================================
+# HVFHV Consumer-Defined Data Contract
+# Standard: Open Data Contract Standard (ODCS)
+# ============================================================
+
+apiVersion: v3.2.0
+kind: DataContract
+
+id: hvfhv-consumer-data-contract
+name: hvfhv_trip_events
+version: "2.1.0"
+status: draft
+domain: urban-mobility
+
+description:
+  purpose: >
+    Specify and validate consumer-defined data quality
+    requirements for independently published High Volume
+    For-Hire Vehicle trip records.
+
+  usage: >
+    Support the reliable integration and downstream
+    analytical use of public trip records.
+
+  limitations: >
+    This contract is defined by an independent data
+    consumer. Its requirements do not represent negotiated
+    commitments or guarantees made by the data producer.
+    Contract conformance indicates satisfaction of declared
+    requirements, not absolute data correctness.
+
+
+# ============================================================
+# SOURCE AND AUTHORITATIVE DOCUMENTATION
+# ============================================================
+
+authoritativeDefinitions:
+  - type: documentation
+    url: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page
+
+  - type: dataDictionary
+    url: https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_hvfhs.pdf
+
+
+# ============================================================
+# CONSUMER OWNERSHIP
+# ============================================================
+
+team:
+  name: Consumer
+
   description: >
-    Consumer-defined contract for January 2024 NYC High-Volume For-Hire
-    Vehicle trip records. The contract evaluates source conformance and
-    data quality for trip-duration analysis and prediction.
-  version: 1.1.0
-  status: active
-  source_dataset: fhvhv_tripdata_2024-01.parquet
-  sample_size: 20000
-  sample_method: >
-    Reproducible reservoir sample stratified by pickup day across all
-    31 days of January 2024, using random seed 42. Source values are
-    retained without quality-based filtering before validation.
+    Responsible for defining, maintaining and enforcing
+    consumer-side data requirements, monitoring compliance,
+    investigating violations and documenting exceptions.
 
-stakeholders:
-  producer:
-    name: NYC Taxi & Limousine Commission
-    description: >
-      Public publisher of monthly HVFHV trip records submitted by
-      licensed high-volume for-hire vehicle bases.
 
-  consumer:
-    name: Decision-Support / Trip-Duration Analysis
-    description: >
-      Uses trip records for trip-duration prediction and related
-      analysis of trip timing, distance, and location.
-
-  contract_owner:
-    name: Data Analyst
-    description: >
-      Maintains consumer requirements, source mappings, validation
-      rules, and documented exceptions.
+# ============================================================
+# SCHEMA
+# ============================================================
 
 schema:
-  fields:
-    - name: hvfhs_license_num
-      type: string
-      description: HVFHV license identifier
-      required: true
+  - name: hvfhv_trip_events
+    logicalType: object
 
-    - name: request_datetime
-      type: timestamp
-      description: Recorded time the rider requested the trip
-      required: true
-
-    - name: on_scene_datetime
-      type: timestamp
-      description: Recorded driver arrival time at pickup location
-      required: false
-      notes: >
-        Missing values must not automatically be classified as defects;
-        interpret according to the source definition and applicable trip type.
-
-    - name: pickup_datetime
-      type: timestamp
-      description: Recorded trip pickup time
-      required: true
-
-    - name: dropoff_datetime
-      type: timestamp
-      description: Recorded trip drop-off time
-      required: true
-
-    - name: PULocationID
-      type: integer
-      description: Pickup location identifier
-      required: true
-
-    - name: DOLocationID
-      type: integer
-      description: Drop-off location identifier
-      required: true
-
-    - name: trip_miles
-      type: float
-      description: Reported trip distance in miles
-      required: true
-
-    - name: trip_time
-      type: integer
-      description: Reported trip duration in seconds
-      required: true
-
-    - name: base_passenger_fare
-      type: float
-      description: Reported base passenger fare
-      required: true
-
-source_mappings:
-  canonical_concepts:
-    trip_duration:
-      source_field: trip_time
-      unit: seconds
-      validation_reference: >
-        Compare reported duration with the elapsed time between pickup
-        and drop-off timestamps.
-
-    trip_distance:
-      source_field: trip_miles
-      unit: miles
-
-    pickup_location:
-      source_field: PULocationID
-      mapping: TLC taxi-zone lookup
-
-    dropoff_location:
-      source_field: DOLocationID
-      mapping: TLC taxi-zone lookup
-
-service_level_objectives:
-  - name: completeness_dropoff_zone
     description: >
-      Proportion of records whose drop-off location identifier is
-      recognised by the applicable TLC location lookup.
-    metric: >
-      Records with a recognised DOLocationID divided by all sampled records.
-    threshold: ">= 95%"
-    exception_handling: >
-      Handle documented special location codes explicitly. Do not classify
-      a code as invalid solely because it is excluded from a subset of zones.
+      High Volume For-Hire Vehicle trip records published
+      by the NYC Taxi and Limousine Commission.
 
-  - name: completeness_pickup_zone
+    dataGranularityDescription: >
+      Each record represents an individual reported trip.
+
+    properties:
+
+      - name: request_datetime
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        required: false
+        description: >
+          Recorded date and time at which the passenger
+          requested the trip.
+
+      - name: pickup_datetime
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        required: false
+        criticalDataElement: true
+        description: >
+          Recorded date and time of passenger pickup.
+
+      - name: dropoff_datetime
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        required: false
+        criticalDataElement: true
+        description: >
+          Recorded date and time of passenger drop-off.
+
+      - name: PULocationID
+        logicalType: integer
+        physicalType: INTEGER
+        required: false
+        description: >
+          TLC taxi-zone identifier at the beginning
+          of the trip.
+
+      - name: DOLocationID
+        logicalType: integer
+        physicalType: INTEGER
+        required: false
+        description: >
+          TLC taxi-zone identifier at the end
+          of the trip.
+
+      - name: trip_miles
+        logicalType: number
+        physicalType: DOUBLE
+        required: false
+        criticalDataElement: true
+        description: >
+          Reported passenger trip distance in miles.
+
+        customProperties:
+          - property: measurementUnit
+            value: miles
+
+      - name: trip_time
+        logicalType: integer
+        physicalType: BIGINT
+        required: false
+        description: >
+          Reported passenger trip duration in seconds.
+
+        customProperties:
+          - property: measurementUnit
+            value: seconds
+
+      - name: base_passenger_fare
+        logicalType: number
+        physicalType: DOUBLE
+        required: false
+        description: >
+          Base passenger fare before tolls, tips,
+          taxes and fees.
+
+        customProperties:
+          - property: measurementUnit
+            value: USD
+
+
+    # ========================================================
+    # DATA QUALITY RULES AND SERVICE LEVEL OBJECTIVES
+    # ========================================================
+
+    quality:
+
+      # ------------------------------------------------------
+      # Q01: Non-empty dataset
+      # ------------------------------------------------------
+
+      - id: hvfhv_non_empty
+        name: Non-empty dataset
+        type: library
+        metric: rowCount
+        dimension: completeness
+        severity: error
+        unit: rows
+
+        mustBeGreaterThan: 0
+
+        description: >
+          The source dataset must contain at least one
+          record before validation can proceed.
+
+        businessImpact: >
+          An empty dataset cannot support downstream
+          analytical use.
+
+
+      # ------------------------------------------------------
+      # Q02: Pickup-zone validity
+      # ------------------------------------------------------
+
+      - id: hvfhv_pickup_zone_validity
+        name: Pickup-zone validity
+        type: sql
+        dimension: conformity
+        severity: warning
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE PULocationID IN (
+                SELECT LocationID FROM zones
+              )
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of source records should
+          contain a pickup location identifier recognised
+          by the official TLC taxi-zone lookup.
+
+        businessImpact: >
+          Missing or unrecognised pickup locations limit
+          geographical analysis and location-based
+          integration.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental 99 percent advisory target, following the
+              lecture example of a one percent violation tolerance;
+              not an empirically optimal or publisher-mandated target.
+
+          - property: recordFailureAction
+            value: flag_record
+
+
+      # ------------------------------------------------------
+      # Q03: Drop-off-zone validity
+      # ------------------------------------------------------
+
+      - id: hvfhv_dropoff_zone_validity
+        name: Drop-off-zone validity
+        type: sql
+        dimension: conformity
+        severity: warning
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE DOLocationID IN (
+                SELECT LocationID FROM zones
+              )
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of source records should
+          contain a drop-off location identifier recognised
+          by the official TLC taxi-zone lookup.
+
+        businessImpact: >
+          Missing or unrecognised drop-off locations
+          reduce the usability of data for geographical
+          and destination-based analysis.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental 99 percent advisory target, applied equally
+              to both location fields because they share the same
+              controlled vocabulary. Not a TLC requirement.
+
+          - property: recordFailureAction
+            value: flag_record
+
+
+      # ------------------------------------------------------
+      # Q04: Request-pickup temporal ordering
+      # ------------------------------------------------------
+
+      - id: hvfhv_request_pickup_ordering
+        name: Request-pickup temporal ordering
+        type: sql
+        dimension: consistency
+        severity: warning
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE request_datetime IS NOT NULL
+                AND pickup_datetime IS NOT NULL
+                AND pickup_datetime >= request_datetime
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of records should contain
+          valid request and pickup timestamps, with
+          pickup occurring at or after the request.
+
+        businessImpact: >
+          Invalid temporal ordering prevents meaningful
+          calculation of request-to-pickup intervals.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental 99 percent advisory target, following the
+              lecture example of a one percent violation tolerance;
+              not an empirically optimal or publisher-mandated target.
+
+          - property: recordFailureAction
+            value: flag_record
+
+
+      # ------------------------------------------------------
+      # Q05: Trip-duration validity
+      # ------------------------------------------------------
+
+      - id: hvfhv_trip_duration_validity
+        name: Positive elapsed trip duration
+        type: sql
+        dimension: consistency
+        severity: error
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE pickup_datetime IS NOT NULL
+                AND dropoff_datetime IS NOT NULL
+                AND dropoff_datetime > pickup_datetime
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of records must contain
+          pickup and drop-off timestamps representing
+          strictly positive elapsed trip durations.
+
+        businessImpact: >
+          Missing timestamps and non-positive elapsed
+          durations make records unsuitable for ordinary
+          completed-trip duration analysis.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental acceptance policy permitting at most one
+              percent nonconformance per mandatory rule, while
+              quarantining every ineligible record. Balances
+              retention against source degradation; not a
+              publisher requirement or proven optimal threshold.
+
+          - property: recordFailureAction
+            value: quarantine_record
+
+          - property: eligibilityPredicate
+            value: >
+              pickup_datetime IS NOT NULL
+              AND dropoff_datetime IS NOT NULL
+              AND dropoff_datetime > pickup_datetime
+
+
+      # ------------------------------------------------------
+      # Q06: Trip-distance validity
+      # ------------------------------------------------------
+
+      - id: hvfhv_trip_distance_validity
+        name: Positive finite trip distance
+        type: sql
+        dimension: conformity
+        severity: error
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE trip_miles IS NOT NULL
+                AND isfinite(trip_miles)
+                AND trip_miles > 0
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of source records must contain
+          finite and strictly positive trip distances.
+
+        businessImpact: >
+          Missing, non-finite or non-positive distances
+          make records unsuitable for ordinary
+          distance-duration analysis.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental acceptance policy permitting at most one
+              percent nonconformance per mandatory rule, while
+              quarantining every ineligible record. Balances
+              retention against source degradation; not a
+              publisher requirement or proven optimal threshold.
+
+          - property: recordFailureAction
+            value: quarantine_record
+
+          - property: eligibilityPredicate
+            value: >
+              trip_miles IS NOT NULL
+              AND isfinite(trip_miles)
+              AND trip_miles > 0
+
+
+      # ------------------------------------------------------
+      # Q07: Reported-duration consistency
+      # ------------------------------------------------------
+
+      - id: hvfhv_trip_duration_consistency
+        name: Reported and derived duration consistency
+        type: sql
+        dimension: consistency
+        severity: warning
+        unit: percent
+
+        query: |
+          SELECT
+            100.0 * COUNT(*) FILTER (
+              WHERE trip_time IS NOT NULL
+                AND trip_time > 0
+                AND pickup_datetime IS NOT NULL
+                AND dropoff_datetime IS NOT NULL
+                AND dropoff_datetime > pickup_datetime
+                AND ABS(
+                  trip_time -
+                  EPOCH(dropoff_datetime - pickup_datetime)
+                ) <= 1
+            ) / NULLIF(COUNT(*), 0)
+          FROM {object}
+
+        mustBeGreaterOrEqualTo: 99
+
+        description: >
+          At least 99 percent of records should contain
+          reported trip durations that agree with the
+          elapsed pickup-to-drop-off duration within
+          a tolerance of one second.
+
+        businessImpact: >
+          Disagreement between reported and derived
+          durations may indicate measurement or temporal
+          inconsistencies requiring investigation.
+
+        customProperties:
+          - property: thresholdBasis
+            value: >
+              Experimental 99 percent advisory target, following the
+              lecture example of a one percent violation tolerance;
+              not an empirically optimal or publisher-mandated target.
+
+          - property: toleranceBasis
+            value: >
+              Calibrated on the full January 2024 partition: maximum
+              discrepancy among comparable records was one second.
+              Cause not established; not a TLC-prescribed tolerance.
+              Evaluate on an independent monthly partition.
+
+          - property: recordFailureAction
+            value: flag_record
+
+
+      # ------------------------------------------------------
+      # Q08: Negative fare diagnostic
+      # ------------------------------------------------------
+
+      - id: hvfhv_negative_fare_review
+        name: Negative base passenger fare review
+        type: sql
+        dimension: conformity
+        severity: warning
+        unit: rows
+
+        query: |
+          SELECT COUNT(*)
+          FROM {object}
+          WHERE base_passenger_fare < 0
+
+        mustBe: 0
+
+        description: >
+          Identify records containing negative base
+          passenger fares for contextual review. Zero is a review
+          trigger, not an acceptance threshold.
+
+        businessImpact: >
+          Unexplained negative fares may affect downstream
+          financial interpretation and fare-related analysis.
+
+        customProperties:
+          - property: recordFailureAction
+            value: flag_record
+
+          - property: diagnosticOnly
+            value: true
+
+
+      # Q09-Q10: Special location codes (review triggers only)
+      - id: hvfhv_special_pickup_codes
+        name: Special pickup location codes
+        type: sql
+        dimension: coverage
+        severity: warning
+        unit: rows
+        query: |
+          SELECT COUNT(*) FROM {object}
+          WHERE PULocationID IN (264, 265)
+        mustBe: 0
+        description: >
+          Report occurrences of recognised special location codes.
+          Zero is a review trigger, not an acceptance threshold.
+          These codes are not invalid merely because they are special.
+        customProperties:
+          - property: diagnosticOnly
+            value: true
+          - property: recordFailureAction
+            value: flag_record
+
+      - id: hvfhv_special_dropoff_codes
+        name: Special drop-off location codes
+        type: sql
+        dimension: coverage
+        severity: warning
+        unit: rows
+        query: |
+          SELECT COUNT(*) FROM {object}
+          WHERE DOLocationID IN (264, 265)
+        mustBe: 0
+        description: >
+          Report occurrences of recognised special location codes.
+          Zero is a review trigger, not an acceptance threshold.
+          These codes are not invalid merely because they are special.
+        customProperties:
+          - property: diagnosticOnly
+            value: true
+          - property: recordFailureAction
+            value: flag_record
+
+
+# ============================================================
+# CONSUMER-SPECIFIC REQUIREMENTS AND ENFORCEMENT
+# ============================================================
+
+customProperties:
+
+  - property: contractType
+    value: consumerDefined
+
+  - property: producerAgreement
+    value: false
     description: >
-      Proportion of records whose pickup location identifier is
-      recognised by the applicable TLC location lookup.
-    metric: >
-      Records with a recognised PULocationID divided by all sampled records.
-    threshold: ">= 99%"
-    exception_handling: >
-      Handle documented special location codes explicitly. Do not classify
-      a code as invalid solely because it is excluded from a subset of zones.
+      No negotiated producer-consumer data agreement
+      is assumed.
 
-  - name: request_pickup_ordering
+  - property: publisher
+    value: NYC Taxi and Limousine Commission
+
+  - property: sourceDataset
+    value: High Volume FHV Trip Records
+
+  - property: sourceFormat
+    value: parquet
+
+  - property: validationEngine
+    value: duckdb
+
+  - property: evaluationPopulation
+    value: full_source_partition
     description: >
-      Pickup must not precede the recorded request time when both
-      timestamps are available and interpretable.
-    metric: >
-      Records with valid request and pickup timestamps and pickup at or
-      after request, divided by all sampled records.
-    threshold: ">= 99%"
-    handling: >
-      Missing or unparsable required timestamps do not pass this check.
-      Report missing timestamps separately from ordering violations.
+      All records in the original monthly source file
+      are evaluated before quality-based filtering.
 
-  - name: responsiveness
+  - property: schemaPolicy
+    value:
+      requireDeclaredColumns: true
+      allowAdditionalColumns: true
+      incompatibleTypes: block_partition
+
+  - property: locationReference
+    value:
+      table: zones
+      source: Official TLC taxi-zone lookup
+      preserveDocumentedSpecialCodes: true
+
+  - property: enforcementPolicy
+    value:
+      structuralFailure: block_partition
+      errorSeverityFailure: quarantine_partition
+      warningSeverityFailure: alert_steward
+      diagnosticFailure: alert_steward
+      excludeDiagnosticsFromConformance: true
+      validationError: block_partition
+      unimplementedRule: block_partition
+
+      preserveRawData: true
+      preserveSourceVerdict: true
+      quarantineIneligibleRecords: true
+      requireRevalidationBeforeRelease: true
+      recordValidationResults: true
+
     description: >
-      Proportion of records with a valid request-to-pickup interval
-      no greater than 10 minutes.
-    metric: >
-      Records with valid timestamps and a wait from 0 through 10 minutes,
-      divided by all sampled records.
-    threshold: ">= 95%"
-    handling: >
-      Negative waits and missing or unparsable timestamps do not pass.
-      Report ordering violations and missing timestamps separately.
+      Source conformance, individual record eligibility
+      and downstream release decisions are evaluated
+      separately. Diagnostics trigger review only and are excluded
+      from the source conformance verdict. Record exclusions do not change the
+      original source conformance verdict.
 
-  - name: trip_duration_consistency
+  - property: publicationMonitoring
+    value:
+      expectedFrequency: monthly
+      typicalPublicationLagMonths: 2
+      evaluationMethod: publication_history
+      onFailure: alert_steward
+
     description: >
-      Reported trip_time should agree with elapsed time between pickup
-      and drop-off timestamps within a documented tolerance.
-    metric: >
-      Proportion of records with valid timestamps and reported duration
-      consistent with elapsed duration.
-    threshold: ">= 99%"
-    tolerance_seconds: 60
-    notes: >
-      The 60-second tolerance is a provisional consumer-defined rule and
-      must be checked against source semantics before final reporting.
+      Publication expectations are based on the typical
+      TLC release schedule and are not producer-guaranteed
+      service levels. Historical file validation alone
+      cannot establish publication timeliness.
 
-  - name: trip_duration_ordering
-    description: >
-      Drop-off must occur after pickup for records treated as completed trips.
-    metric: >
-      Proportion of sampled records with dropoff_datetime later than
-      pickup_datetime.
-    threshold: ">= 99%"
-    handling: >
-      Missing or unparsable timestamps do not pass. Report the count of
-      non-positive elapsed durations separately.
+  - property: changeManagement
+    value: >
+      Changes to required columns, compatible data types,
+      measurement units, field meanings or reference
+      definitions must be reviewed by the consumer.
+      Revised requirements must be versioned and
+      revalidated before adoption.
 
-  - name: trip_distance_validity
-    description: >
-      Trip distance must be positive for records included in ordinary
-      trip-duration prediction.
-    metric: >
-      Proportion of sampled records with trip_miles greater than zero.
-    threshold: ">= 99%"
-    handling: >
-      Flag non-positive values for review. Do not assume every flagged
-      record is erroneous without examining its source context.
+  - property: thresholdMethodology
+    value: >
+      The 99 percent targets are experimental consumer-defined
+      tolerances informed by the lecture examples, not universal
+      standards or optimal values. Evaluate sensitivity to alternative
+      thresholds and retain the original source verdict. January 2024
+      is calibration data for the one-second duration tolerance.
 
-  - name: fare_review
-    description: >
-      Base passenger fare should be available and interpretable for
-      fare-related use.
-    metric: >
-      Proportion of sampled records with a non-negative base passenger fare.
-    threshold: ">= 99%"
-    handling: >
-      Negative fares are review flags pending source-semantic confirmation.
-      They should not automatically be removed from the trip-duration study.
-
-  - name: data_availability
-    description: >
-      Monthly source data should be released within the expected
-      publication window.
-    metric: >
-      Time between the end of the trip month and public file release.
-    threshold: "published within approximately 2 months of month end"
-    testable_live: false
-
-change_management:
-  breaking_change_definition: >
-    Renaming or removing a required field, changing its meaning or unit,
-    changing location-code interpretation, or changing the source's
-    publication process in a way that affects consumer expectations.
-
-notification_expectation: >
-  The consumer monitors publicly available source documentation and
-  records any changes that affect the contract. No formal producer-consumer
-  agreement is assumed.
+  - property: ownershipAssignment
+    value: >
+      The consumer must designate a responsible steward before
+      activating this draft contract.
