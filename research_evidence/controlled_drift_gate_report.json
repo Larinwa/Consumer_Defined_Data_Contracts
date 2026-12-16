@@ -1,0 +1,711 @@
+{
+  "run_id": "20261216T055735Z_f815d532",
+  "scope": "isolated_local_gate_demonstration",
+  "production_release": "NOT_AUTHORISED",
+  "odcs_schema_sha256": "edb41f33ec46e84780e99872ab2bd67f074959d2bf3e9c9fc54e61f8982b0d93",
+  "zone_lookup_sha256": "1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed",
+  "duckdb_version": "2.0.1",
+  "partitions": [
+    {
+      "source": "hvfhv",
+      "raw_file": "fhvhv_tripdata_2024-01.parquet",
+      "source_gate": "proceed",
+      "harmonisation_gate": "quarantine_partition",
+      "publication": "NOT_AUTHORISED",
+      "release_scope": "isolated_local_gate_demonstration",
+      "released_records": 0,
+      "raw_sha256": "9897de352aa52cea36b70348cc6721b8d4494327ce39c85f0dba83d86ecaa098",
+      "source_contract_sha256": "aba1f313b9b52f13c41674785b559277766e0b19897306ba30a175939e16d965",
+      "source_contract_version": "2.1.0",
+      "target_contract_sha256": "cb7394619d236efcc810c5037e20243e71715476f978d82ec9964144da51d628",
+      "target_contract_version": "2.0.1",
+      "binding_sha256": "3cc18767d7c77e47dd922552516d60d20fe557ec014f94a9008df6eb416ac501",
+      "binding_version": "2.0.1",
+      "raw_preserved_in_place": true,
+      "source_validation": {
+        "rules": [
+          {
+            "id": "hvfhv_non_empty",
+            "name": "Non-empty dataset",
+            "severity": "error",
+            "diagnostic_only": false,
+            "unit": "rows",
+            "requirements": {
+              "mustBeGreaterThan": 0
+            },
+            "value": 19663930,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_pickup_zone_validity",
+            "name": "Pickup-zone validity",
+            "severity": "warning",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 100.0,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_dropoff_zone_validity",
+            "name": "Drop-off-zone validity",
+            "severity": "warning",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 100.0,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_request_pickup_ordering",
+            "name": "Request-pickup temporal ordering",
+            "severity": "warning",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 99.0426583088935,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_trip_duration_validity",
+            "name": "Positive elapsed trip duration",
+            "severity": "error",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 99.99998982909317,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_trip_distance_validity",
+            "name": "Positive finite trip distance",
+            "severity": "error",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 99.98328920007343,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_trip_duration_consistency",
+            "name": "Reported and derived duration consistency",
+            "severity": "warning",
+            "diagnostic_only": false,
+            "unit": "percent",
+            "requirements": {
+              "mustBeGreaterOrEqualTo": 99
+            },
+            "value": 99.99998982909317,
+            "status": "PASS"
+          },
+          {
+            "id": "hvfhv_negative_fare_review",
+            "name": "Negative base passenger fare review",
+            "severity": "warning",
+            "diagnostic_only": true,
+            "unit": "rows",
+            "requirements": {
+              "mustBe": 0
+            },
+            "value": 191,
+            "status": "REVIEW"
+          },
+          {
+            "id": "hvfhv_special_pickup_codes",
+            "name": "Special pickup location codes",
+            "severity": "warning",
+            "diagnostic_only": true,
+            "unit": "rows",
+            "requirements": {
+              "mustBe": 0
+            },
+            "value": 765,
+            "status": "REVIEW"
+          },
+          {
+            "id": "hvfhv_special_dropoff_codes",
+            "name": "Special drop-off location codes",
+            "severity": "warning",
+            "diagnostic_only": true,
+            "unit": "rows",
+            "requirements": {
+              "mustBe": 0
+            },
+            "value": 741161,
+            "status": "REVIEW"
+          }
+        ],
+        "summary": {
+          "rules_evaluated": 10,
+          "requirements_satisfied": 7,
+          "requirements_violated": 0,
+          "diagnostics_evaluated": 3,
+          "diagnostics_requiring_review": 3,
+          "execution_errors": 0,
+          "blocking_failures": 0,
+          "quality_conformance": "SATISFIED",
+          "mandatory_quality_rules": "SATISFIED"
+        },
+        "physical_schema": {
+          "hvfhs_license_num": "VARCHAR",
+          "dispatching_base_num": "VARCHAR",
+          "originating_base_num": "VARCHAR",
+          "request_datetime": "TIMESTAMP",
+          "on_scene_datetime": "TIMESTAMP",
+          "pickup_datetime": "TIMESTAMP",
+          "dropoff_datetime": "TIMESTAMP",
+          "PULocationID": "INTEGER",
+          "DOLocationID": "INTEGER",
+          "trip_miles": "DOUBLE",
+          "trip_time": "BIGINT",
+          "base_passenger_fare": "DOUBLE",
+          "tolls": "DOUBLE",
+          "bcf": "DOUBLE",
+          "sales_tax": "DOUBLE",
+          "congestion_surcharge": "DOUBLE",
+          "airport_fee": "DOUBLE",
+          "tips": "DOUBLE",
+          "driver_pay": "DOUBLE",
+          "shared_request_flag": "VARCHAR",
+          "shared_match_flag": "VARCHAR",
+          "access_a_ride_flag": "VARCHAR",
+          "wav_request_flag": "VARCHAR",
+          "wav_match_flag": "VARCHAR"
+        },
+        "physical_schema_validation": "PASS"
+      },
+      "source_gate_decision": {
+        "action": "proceed",
+        "failed_mandatory_rules": [],
+        "execution_errors": [],
+        "steward_review_rule_ids": [
+          "hvfhv_negative_fare_review",
+          "hvfhv_special_pickup_codes",
+          "hvfhv_special_dropoff_codes"
+        ]
+      },
+      "preparation": {
+        "source": "hvfhv",
+        "raw_file": "fhvhv_tripdata_2024-01.parquet",
+        "raw_sha256": "9897de352aa52cea36b70348cc6721b8d4494327ce39c85f0dba83d86ecaa098",
+        "source_contract": {
+          "file": "hvfhv_data_contract.yaml",
+          "version": "2.1.0",
+          "sha256": "aba1f313b9b52f13c41674785b559277766e0b19897306ba30a175939e16d965"
+        },
+        "binding": {
+          "file": "hvfhv_binding.yaml",
+          "version": "2.0.1",
+          "sha256": "3cc18767d7c77e47dd922552516d60d20fe557ec014f94a9008df6eb416ac501"
+        },
+        "target_contract": {
+          "file": "harmonization_contract.yaml",
+          "version": "2.0.1",
+          "sha256": "cb7394619d236efcc810c5037e20243e71715476f978d82ec9964144da51d628"
+        },
+        "source_physical_schema": {
+          "hvfhs_license_num": "VARCHAR",
+          "dispatching_base_num": "VARCHAR",
+          "originating_base_num": "VARCHAR",
+          "request_datetime": "TIMESTAMP",
+          "on_scene_datetime": "TIMESTAMP",
+          "pickup_datetime": "TIMESTAMP",
+          "dropoff_datetime": "TIMESTAMP",
+          "PULocationID": "INTEGER",
+          "DOLocationID": "INTEGER",
+          "trip_miles": "DOUBLE",
+          "trip_time": "BIGINT",
+          "base_passenger_fare": "DOUBLE",
+          "tolls": "DOUBLE",
+          "bcf": "DOUBLE",
+          "sales_tax": "DOUBLE",
+          "congestion_surcharge": "DOUBLE",
+          "airport_fee": "DOUBLE",
+          "tips": "DOUBLE",
+          "driver_pay": "DOUBLE",
+          "shared_request_flag": "VARCHAR",
+          "shared_match_flag": "VARCHAR",
+          "access_a_ride_flag": "VARCHAR",
+          "wav_request_flag": "VARCHAR",
+          "wav_match_flag": "VARCHAR"
+        },
+        "canonical_physical_schema": {
+          "source": "VARCHAR",
+          "source_record_id": "VARCHAR",
+          "pickup_location_id": "INTEGER",
+          "dropoff_location_id": "INTEGER",
+          "pickup_datetime": "TIMESTAMP",
+          "dropoff_datetime": "TIMESTAMP",
+          "trip_duration_minutes": "DOUBLE",
+          "trip_distance_miles": "DOUBLE",
+          "request_to_pickup_minutes": "DOUBLE",
+          "base_passenger_fare": "DOUBLE",
+          "yellow_taxi_selected_fare_components": "DOUBLE"
+        },
+        "source_document_validation": "PASS",
+        "source_physical_schema_validation": "PASS",
+        "source_quality_conformance": "NOT_EVALUATED_BY_THIS_STEP",
+        "eligibility_predicates": {
+          "hvfhv_trip_duration_validity": "pickup_datetime IS NOT NULL AND dropoff_datetime IS NOT NULL AND dropoff_datetime > pickup_datetime",
+          "hvfhv_trip_distance_validity": "trip_miles IS NOT NULL AND isfinite(trip_miles) AND trip_miles > 0"
+        },
+        "raw_records": 19663930,
+        "eligible_records": 19660644,
+        "excluded_records": 3286,
+        "staged_records": 19660644,
+        "eligible_pct": 99.98328920007343,
+        "row_count_reconciliation": "PASS",
+        "record_identity_reconciliation": "PENDING_HARMONISATION_VALIDATION",
+        "staged_data": {
+          "file": "hvfhv/harmonized.parquet",
+          "sha256": "e15874ffcd508a9139e4b7986f862ea556c0a626f483e90a1a0d8688ab0920b0"
+        },
+        "excluded_evidence": {
+          "file": "hvfhv/excluded_records.parquet",
+          "sha256": "78c6ea974ded50d0b243d1f7ac395d8ea6437cf88e0a71fd93f29ae851584419"
+        },
+        "harmonisation_quality_conformance": "NOT_EVALUATED",
+        "operational_release": "NOT_AUTHORISED",
+        "controlled_fault_injection": {
+          "scenario": "hvfhv_kilometres_labelled_as_miles",
+          "injection_stage": "canonical_transformation",
+          "canonical_field": "trip_distance_miles",
+          "original_expression": "trip_miles",
+          "executed_expression": "trip_miles * 1.609344",
+          "factor": 1.609344,
+          "affected_eligible_records": 19660644,
+          "affected_fraction": 1.0,
+          "script_sha256": "bf4018075878df0fa470bffcd35a496bc58dc9668c76040d40329455569a8e73",
+          "original_binding_preserved": true,
+          "purpose": "controlled_negative_test_not_observed_source_drift"
+        }
+      },
+      "validation": {
+        "source": "hvfhv",
+        "evidence_verification": "PASS",
+        "raw_sha256": "9897de352aa52cea36b70348cc6721b8d4494327ce39c85f0dba83d86ecaa098",
+        "staged_sha256": "e15874ffcd508a9139e4b7986f862ea556c0a626f483e90a1a0d8688ab0920b0",
+        "source_contract": {
+          "file": "hvfhv_data_contract.yaml",
+          "version": "2.1.0",
+          "sha256": "aba1f313b9b52f13c41674785b559277766e0b19897306ba30a175939e16d965"
+        },
+        "binding": {
+          "file": "hvfhv_binding.yaml",
+          "version": "2.0.1",
+          "sha256": "3cc18767d7c77e47dd922552516d60d20fe557ec014f94a9008df6eb416ac501"
+        },
+        "target_contract": {
+          "file": "harmonization_contract.yaml",
+          "version": "2.0.1",
+          "sha256": "cb7394619d236efcc810c5037e20243e71715476f978d82ec9964144da51d628"
+        },
+        "reconciliation": {
+          "raw_records": 19663930,
+          "eligible_records": 19660644,
+          "excluded_records": 3286,
+          "exclusion_identity_mismatches": 0,
+          "status": "PASS"
+        },
+        "source_validation": {
+          "rules": [
+            {
+              "id": "hvfhv_non_empty",
+              "name": "Non-empty dataset",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBeGreaterThan": 0
+              },
+              "value": 19663930,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_pickup_zone_validity",
+              "name": "Pickup-zone validity",
+              "severity": "warning",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 100.0,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_dropoff_zone_validity",
+              "name": "Drop-off-zone validity",
+              "severity": "warning",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 100.0,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_request_pickup_ordering",
+              "name": "Request-pickup temporal ordering",
+              "severity": "warning",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 99.0426583088935,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_trip_duration_validity",
+              "name": "Positive elapsed trip duration",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 99.99998982909317,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_trip_distance_validity",
+              "name": "Positive finite trip distance",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 99.98328920007343,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_trip_duration_consistency",
+              "name": "Reported and derived duration consistency",
+              "severity": "warning",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 99
+              },
+              "value": 99.99998982909317,
+              "status": "PASS"
+            },
+            {
+              "id": "hvfhv_negative_fare_review",
+              "name": "Negative base passenger fare review",
+              "severity": "warning",
+              "diagnostic_only": true,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 191,
+              "status": "REVIEW"
+            },
+            {
+              "id": "hvfhv_special_pickup_codes",
+              "name": "Special pickup location codes",
+              "severity": "warning",
+              "diagnostic_only": true,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 765,
+              "status": "REVIEW"
+            },
+            {
+              "id": "hvfhv_special_dropoff_codes",
+              "name": "Special drop-off location codes",
+              "severity": "warning",
+              "diagnostic_only": true,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 741161,
+              "status": "REVIEW"
+            }
+          ],
+          "summary": {
+            "rules_evaluated": 10,
+            "requirements_satisfied": 7,
+            "requirements_violated": 0,
+            "diagnostics_evaluated": 3,
+            "diagnostics_requiring_review": 3,
+            "execution_errors": 0,
+            "blocking_failures": 0,
+            "quality_conformance": "SATISFIED",
+            "mandatory_quality_rules": "SATISFIED"
+          },
+          "physical_schema": {
+            "hvfhs_license_num": "VARCHAR",
+            "dispatching_base_num": "VARCHAR",
+            "originating_base_num": "VARCHAR",
+            "request_datetime": "TIMESTAMP",
+            "on_scene_datetime": "TIMESTAMP",
+            "pickup_datetime": "TIMESTAMP",
+            "dropoff_datetime": "TIMESTAMP",
+            "PULocationID": "INTEGER",
+            "DOLocationID": "INTEGER",
+            "trip_miles": "DOUBLE",
+            "trip_time": "BIGINT",
+            "base_passenger_fare": "DOUBLE",
+            "tolls": "DOUBLE",
+            "bcf": "DOUBLE",
+            "sales_tax": "DOUBLE",
+            "congestion_surcharge": "DOUBLE",
+            "airport_fee": "DOUBLE",
+            "tips": "DOUBLE",
+            "driver_pay": "DOUBLE",
+            "shared_request_flag": "VARCHAR",
+            "shared_match_flag": "VARCHAR",
+            "access_a_ride_flag": "VARCHAR",
+            "wav_request_flag": "VARCHAR",
+            "wav_match_flag": "VARCHAR"
+          },
+          "physical_schema_validation": "PASS"
+        },
+        "harmonisation_physical_schema": "PASS",
+        "harmonisation_validation": {
+          "rules": [
+            {
+              "id": "harmonization_non_empty",
+              "name": "Non-empty harmonised partition",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBeGreaterThan": 0
+              },
+              "value": 19660644,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_required_fields",
+              "name": "Required canonical field completeness",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_source_identity",
+              "name": "Single valid source identity",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "violations",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_record_uniqueness",
+              "name": "Unique original record identity",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_record_preservation",
+              "name": "Source record preservation",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_distance_fidelity",
+              "name": "Distance mapping fidelity",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 19660644,
+              "status": "FAIL"
+            },
+            {
+              "id": "harmonization_mapping_fidelity",
+              "name": "Other canonical mapping fidelity",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_duration_fidelity",
+              "name": "Elapsed duration derivation consistency",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_measurement_validity",
+              "name": "Positive finite canonical distance and duration",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_source_specific_nulls",
+              "name": "Source-specific missingness conventions",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 0,
+              "status": "PASS"
+            },
+            {
+              "id": "harmonization_speed_plausibility",
+              "name": "Average-speed plausibility",
+              "severity": "error",
+              "diagnostic_only": false,
+              "unit": "percent",
+              "requirements": {
+                "mustBeGreaterOrEqualTo": 98
+              },
+              "value": 93.87335430111038,
+              "status": "FAIL"
+            },
+            {
+              "id": "harmonization_speed_review",
+              "name": "Speed observations above the plausibility criterion",
+              "severity": "warning",
+              "diagnostic_only": true,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 1204538,
+              "status": "REVIEW"
+            },
+            {
+              "id": "harmonization_long_duration_review",
+              "name": "Long duration observations",
+              "severity": "warning",
+              "diagnostic_only": true,
+              "unit": "rows",
+              "requirements": {
+                "mustBe": 0
+              },
+              "value": 148,
+              "status": "REVIEW"
+            }
+          ],
+          "summary": {
+            "rules_evaluated": 13,
+            "requirements_satisfied": 9,
+            "requirements_violated": 2,
+            "diagnostics_evaluated": 2,
+            "diagnostics_requiring_review": 2,
+            "execution_errors": 0,
+            "blocking_failures": 2,
+            "quality_conformance": "VIOLATED",
+            "mandatory_quality_rules": "VIOLATED"
+          }
+        },
+        "diagnostic_statistics": {
+          "Median trip distance": {
+            "value": 4.55444352,
+            "unit": "miles",
+            "status": "REPORTED"
+          },
+          "Median trip duration": {
+            "value": 15.2,
+            "unit": "minutes",
+            "status": "REPORTED"
+          },
+          "Median average speed": {
+            "value": 18.6440910180222,
+            "unit": "mph",
+            "status": "REPORTED"
+          },
+          "Maximum derived average speed": {
+            "value": 243.33281280000006,
+            "unit": "mph",
+            "status": "REPORTED"
+          }
+        },
+        "review_evidence": {
+          "file": "hvfhv_review_records.parquet",
+          "sha256": "d300a4919d1c1348955203c8d88ecf10017955fdc8c8529ed4d7af0013a8530a"
+        },
+        "operational_release": "NOT_AUTHORISED"
+      },
+      "source_revalidation_decision": {
+        "action": "proceed",
+        "failed_mandatory_rules": [],
+        "execution_errors": [],
+        "steward_review_rule_ids": [
+          "hvfhv_negative_fare_review",
+          "hvfhv_special_pickup_codes",
+          "hvfhv_special_dropoff_codes"
+        ]
+      },
+      "harmonisation_gate_decision": {
+        "action": "quarantine_partition",
+        "failed_mandatory_rules": [
+          "harmonization_distance_fidelity",
+          "harmonization_speed_plausibility"
+        ],
+        "execution_errors": [],
+        "steward_review_rule_ids": [
+          "harmonization_speed_review",
+          "harmonization_long_duration_review"
+        ]
+      },
+      "partition_outcome": "QUARANTINED",
+      "quarantine_evidence": "quarantine/hvfhv/partition.json"
+    }
+  ],
+  "released_records": 0,
+  "curated_files": [],
+  "curated_inventory_verified": true
+}
